@@ -1,0 +1,33 @@
+.reports-main {
+  padding: 2rem;
+}
+
+.reports-main h1 {
+  margin-bottom: 1.5rem;
+  color: #1e3a8a;
+}
+
+.report-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+
+.report-card {
+  background: #f9f9f9;
+  padding: 1.5rem;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  text-align: center;
+  transition: transform 0.2s ease;
+}
+
+.report-card:hover {
+  transform: translateY(-5px);
+}
+
+.report-card h2 {
+  margin-bottom: 0.5rem;
+  color: #1e3a8a;
+}
