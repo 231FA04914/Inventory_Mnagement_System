@@ -1,8 +1,10 @@
+export const getCriticalThreshold = threshold => Math.floor(threshold / 2);
+
 export const getStockThresholds = (settings) => {
   const threshold = settings?.lowStockThreshold || 10;
   return {
     threshold,
-    criticalThreshold: Math.floor(threshold / 2)
+    criticalThreshold: getCriticalThreshold(threshold)
   };
 };
 
@@ -18,14 +20,18 @@ export const getStockStatus = (product, settings) => {
 export const getStockStatusClass = (product, settings) =>
   `stock-${getStockStatus(product, settings)}`;
 
+export const isLowStock = (product, settings) =>
+  ['low', 'critical'].includes(getStockStatus(product, settings));
+
+export const isCriticalStock = (product, settings) =>
+  getStockStatus(product, settings) === 'critical';
+
 export const filterLowStockProducts = (products, settings) => {
-  const { threshold } = getStockThresholds(settings);
-  return (products || []).filter(product => parseInt(product.stock) <= threshold);
+  return (products || []).filter(product => isLowStock(product, settings));
 };
 
 export const filterCriticalStockProducts = (products, settings) => {
-  const { criticalThreshold } = getStockThresholds(settings);
-  return (products || []).filter(product => parseInt(product.stock) <= criticalThreshold);
+  return (products || []).filter(product => isCriticalStock(product, settings));
 };
 
 export const getDaysUntilExpiry = (expiryDate) => {

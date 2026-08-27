@@ -44,7 +44,6 @@ const Notifications = () => {
     currentPage,
     setCurrentPage,
     totalPages,
-    startIndex,
     pageItems: paginatedNotifications
   } = usePaginatedList(filteredNotifications, itemsPerPage);
 
@@ -270,8 +269,6 @@ const Notifications = () => {
           currentPage={currentPage}
           totalPages={totalPages}
           onPageChange={setCurrentPage}
-          startIndex={startIndex}
-          pageSize={itemsPerPage}
           totalItems={filteredNotifications.length}
           itemLabel="notification"
         />

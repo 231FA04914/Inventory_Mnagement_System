@@ -5,14 +5,11 @@ import { useForm } from "../../hooks/useForm";
 import { usePaginatedList } from "../../hooks/usePaginatedList";
 import Pagination from "../Pagination";
 import {
-  filterCriticalExpiryProducts,
-  filterCriticalStockProducts,
-  filterExpiredProducts,
-  filterExpiringProducts,
-  filterLowStockProducts,
   getDaysUntilExpiry,
   getExpiryStatus,
   getExpiryStatusClass,
+  isCriticalStock,
+  isLowStock,
   getStockStatusClass
 } from "../../utils/inventoryStatus";
 import { dayLabel } from "../../utils/format";
@@ -39,6 +36,11 @@ const Products = () => {
   const { 
     products = [], 
     settings = {}, 
+    getLowStockProducts = () => [],
+    getCriticalStockProducts = () => [],
+    getExpiringProducts = () => [],
+    getCriticalExpiryProducts = () => [],
+    getExpiredProducts = () => [],
     addProduct = () => {}, 
     updateProduct = () => {}, 
     deleteProduct = () => {} 
@@ -114,19 +116,20 @@ const Products = () => {
   const filteredProducts = products.filter((p) => {
     // Handle special filters
     if (search === "low-stock-filter") {
-      return filterLowStockProducts([p], settings).length > 0;
+      return isLowStock(p, settings);
     }
     if (search === "critical-stock-filter") {
-      return filterCriticalStockProducts([p], settings).length > 0;
+      return isCriticalStock(p, settings);
     }
     if (search === "expiring-filter") {
-      return filterExpiringProducts([p], settings).length > 0;
+      const status = getExpiryStatus(p, settings).status;
+      return status === 'warning' || status === 'critical';
     }
     if (search === "critical-expiry-filter") {
-      return filterCriticalExpiryProducts([p], settings).length > 0;
+      return getExpiryStatus(p, settings).status === 'critical';
     }
     if (search === "expired-filter") {
-      return filterExpiredProducts([p], settings).length > 0;
+      return getExpiryStatus(p, settings).status === 'expired';
     }
     
     // Regular search
@@ -244,7 +247,7 @@ const Products = () => {
           }}
           className={search === "low-stock-filter" ? "active" : ""}
         >
-          Low Stock ({filterLowStockProducts(products, settings).length})
+          Low Stock ({getLowStockProducts().length})
         </button>
         <button 
           onClick={() => {
@@ -253,7 +256,7 @@ const Products = () => {
           }}
           className={search === "critical-stock-filter" ? "active" : ""}
         >
-          Critical Stock ({filterCriticalStockProducts(products, settings).length})
+          Critical Stock ({getCriticalStockProducts().length})
         </button>
       </div>
 
@@ -267,7 +270,7 @@ const Products = () => {
           }}
           className={search === "expiring-filter" ? "active" : ""}
         >
-          ⚠️ Expiring Soon ({filterExpiringProducts(products, settings).length})
+          ⚠️ Expiring Soon ({getExpiringProducts().length})
         </button>
         <button 
           onClick={() => {
@@ -276,7 +279,7 @@ const Products = () => {
           }}
           className={search === "critical-expiry-filter" ? "active" : ""}
         >
-          🚨 Critical Expiry ({filterCriticalExpiryProducts(products, settings).length})
+          🚨 Critical Expiry ({getCriticalExpiryProducts().length})
         </button>
         <button 
           onClick={() => {
@@ -285,7 +288,7 @@ const Products = () => {
           }}
           className={search === "expired-filter" ? "active" : ""}
         >
-          💀 Expired ({filterExpiredProducts(products, settings).length})
+          💀 Expired ({getExpiredProducts().length})
         </button>
       </div>
 
@@ -314,9 +317,9 @@ const Products = () => {
                   <td>{p.category}</td>
                   <td className={getStockStatusClass(p, settings)}>
                     {p.stock}
-                    {filterLowStockProducts([p], settings).length > 0 && (
+                    {isLowStock(p, settings) && (
                       <span style={{marginLeft: '0.5rem', fontSize: '0.8rem'}}>
-                        {filterCriticalStockProducts([p], settings).length > 0 ? '🚨' : '⚠️'}
+                        {isCriticalStock(p, settings) ? '🚨' : '⚠️'}
                       </span>
                     )}
                   </td>
@@ -377,8 +380,6 @@ const Products = () => {
         currentPage={currentPage}
         totalPages={totalPages}
         onPageChange={setCurrentPage}
-        startIndex={(currentPage - 1) * itemsPerPage}
-        pageSize={itemsPerPage}
       />
     </div>
   );

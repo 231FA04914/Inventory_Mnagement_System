@@ -5,9 +5,7 @@ import invoiceService from "../../services/InvoiceService";
 import { usePaginatedList } from "../../hooks/usePaginatedList";
 import Pagination from "../Pagination";
 import { formatCurrency, formatDate } from "../../utils/format";
-import {
-  getInvoiceStatusClass
-} from "../../utils/statusMeta";
+import { getInvoiceStatusClass } from "../../utils/statusMeta";
 import { isInvoiceOverdue } from "../../utils/invoice";
 import "../styles/global.css";
 
@@ -45,7 +43,6 @@ const InvoiceHistory = () => {
     currentPage,
     setCurrentPage,
     totalPages,
-    startIndex,
     pageItems: paginatedInvoices
   } = usePaginatedList(filteredInvoices, itemsPerPage);
 
@@ -267,8 +264,6 @@ const InvoiceHistory = () => {
           currentPage={currentPage}
           totalPages={totalPages}
           onPageChange={setCurrentPage}
-          startIndex={startIndex}
-          pageSize={itemsPerPage}
           totalItems={filteredInvoices.length}
           itemLabel="invoice"
         />

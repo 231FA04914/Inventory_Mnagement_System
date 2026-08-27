@@ -2,8 +2,8 @@
 // This service handles sending notifications via multiple channels
 import { generateNumericId } from "../utils/id";
 import {
+  getCriticalThreshold,
   getExpiryThresholds,
-  getStockThresholds
 } from "../utils/inventoryStatus";
 import { dayLabel } from "../utils/format";
 
@@ -103,7 +103,7 @@ class NotificationService {
       return [];
     }
 
-    const { criticalThreshold } = getStockThresholds({ lowStockThreshold: threshold });
+    const criticalThreshold = getCriticalThreshold(threshold);
     const isLowStock = parseInt(product.stock) <= threshold;
     const isCritical = parseInt(product.stock) <= criticalThreshold;
     
@@ -123,7 +123,8 @@ class NotificationService {
       smsMessage,
       data: { ...product, threshold },
       pushTitle: emailSubject,
-      pushBody: smsMessage
+      pushBody: smsMessage,
+      pushData: product
     });
   }
 
@@ -160,7 +161,8 @@ class NotificationService {
       smsMessage,
       data: { ...product, daysUntilExpiry },
       pushTitle: emailSubject,
-      pushBody: smsMessage
+      pushBody: smsMessage,
+      pushData: product
     });
   }
 
@@ -170,7 +172,8 @@ class NotificationService {
     smsMessage,
     data,
     pushTitle,
-    pushBody
+    pushBody,
+    pushData
   }) {
     const results = [];
 
@@ -194,9 +197,6 @@ class NotificationService {
     }
 
     if (settings.notifications.push && settings.userId) {
-      const pushData = { ...data };
-      delete pushData.threshold;
-      delete pushData.daysUntilExpiry;
       const pushResult = await this.sendPushNotification(
         settings.userId,
         pushTitle,

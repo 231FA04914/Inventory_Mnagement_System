@@ -12,4 +12,4 @@ export const calculateInvoiceTotals = (items, taxRate = 18, discount = 0) => {
 };
 
 export const isInvoiceOverdue = (invoice) =>
-  invoice.status !== 'paid' && new Date(invoice.dueDate) < new Date();
+  invoice.status === 'pending' && new Date(invoice.dueDate) < new Date();
