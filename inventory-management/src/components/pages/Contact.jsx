@@ -1,25 +1,19 @@
-import React, { useState } from "react";
+import React from "react";
 import LandingNavbar from "../LandingNavbar.jsx";
+import { useForm } from "../../hooks/useForm";
 import "../styles/global.css";
 
 const Contact = () => {
-  const [formData, setFormData] = useState({
+  const { values: formData, handleChange, reset } = useForm({
     name: '',
     email: '',
     message: ''
   });
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
-
   const handleSubmit = (e) => {
     e.preventDefault();
     alert('Thank you for your message! We will get back to you soon.');
-    setFormData({ name: '', email: '', message: '' });
+    reset();
   };
 
   return (

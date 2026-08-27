@@ -1,5 +1,11 @@
 // Invoice Service for PDF generation and invoice management
 // This service handles invoice PDF generation and calculations
+import { formatCurrency, formatDate } from "../utils/format";
+import {
+  calculateInvoiceTotals,
+  isInvoiceOverdue
+} from "../utils/invoice";
+import { getInvoiceStatusColor } from "../utils/statusMeta";
 
 class InvoiceService {
   constructor() {
@@ -41,9 +47,6 @@ class InvoiceService {
 
   // Generate HTML content for invoice
   generateInvoiceHTML(invoice) {
-    const formatCurrency = (amount) => `₹${amount.toLocaleString('en-IN')}`;
-    const formatDate = (date) => new Date(date).toLocaleDateString('en-IN');
-
     return `
 <!DOCTYPE html>
 <html lang="en">
@@ -300,15 +303,7 @@ class InvoiceService {
 
   // Calculate invoice totals
   calculateTotals(items, taxRate = 18, discount = 0) {
-    const subtotal = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
-    const taxAmount = (subtotal * taxRate) / 100;
-    const totalAmount = subtotal + taxAmount - discount;
-    
-    return {
-      subtotal: Math.round(subtotal * 100) / 100,
-      taxAmount: Math.round(taxAmount * 100) / 100,
-      totalAmount: Math.round(Math.max(0, totalAmount) * 100) / 100
-    };
+    return calculateInvoiceTotals(items, taxRate, discount);
   }
 
   // Validate invoice data
@@ -349,25 +344,17 @@ class InvoiceService {
 
   // Format currency for display
   formatCurrency(amount) {
-    return `₹${amount.toLocaleString('en-IN')}`;
+    return formatCurrency(amount);
   }
 
   // Get invoice status color
   getStatusColor(status) {
-    switch (status) {
-      case 'paid': return '#28a745';
-      case 'pending': return '#ffc107';
-      case 'overdue': return '#dc3545';
-      default: return '#6c757d';
-    }
+    return getInvoiceStatusColor(status);
   }
 
   // Check if invoice is overdue
   isOverdue(invoice) {
-    if (invoice.status !== 'pending') return false;
-    const dueDate = new Date(invoice.dueDate);
-    const today = new Date();
-    return dueDate < today;
+    return isInvoiceOverdue(invoice);
   }
 }
 

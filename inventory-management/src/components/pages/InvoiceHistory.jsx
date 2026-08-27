@@ -2,6 +2,13 @@ import { useState } from "react";
 import { useBilling } from "../../contexts/BillingContext";
 import { useNotification } from "../../contexts/NotificationContext";
 import invoiceService from "../../services/InvoiceService";
+import { usePaginatedList } from "../../hooks/usePaginatedList";
+import Pagination from "../Pagination";
+import { formatCurrency, formatDate } from "../../utils/format";
+import {
+  getInvoiceStatusClass
+} from "../../utils/statusMeta";
+import { isInvoiceOverdue } from "../../utils/invoice";
 import "../styles/global.css";
 
 const InvoiceHistory = () => {
@@ -18,7 +25,6 @@ const InvoiceHistory = () => {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
   // Get invoice statistics
@@ -35,10 +41,13 @@ const InvoiceHistory = () => {
     return matchesSearch && matchesStatus;
   });
 
-  // Pagination
-  const totalPages = Math.ceil(filteredInvoices.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedInvoices = filteredInvoices.slice(startIndex, startIndex + itemsPerPage);
+  const {
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    startIndex,
+    pageItems: paginatedInvoices
+  } = usePaginatedList(filteredInvoices, itemsPerPage);
 
   // Handle status update
   const handleStatusUpdate = (invoiceId, newStatus) => {
@@ -84,31 +93,6 @@ const InvoiceHistory = () => {
         channels: ["system"]
       });
     }
-  };
-
-  // Get status badge class
-  const getStatusBadgeClass = (status) => {
-    switch (status) {
-      case 'paid': return 'status-badge status-paid';
-      case 'pending': return 'status-badge status-pending';
-      case 'overdue': return 'status-badge status-overdue';
-      default: return 'status-badge';
-    }
-  };
-
-  // Check if invoice is overdue
-  const isOverdue = (invoice) => {
-    return invoiceService.isOverdue(invoice);
-  };
-
-  // Format currency
-  const formatCurrency = (amount) => {
-    return invoiceService.formatCurrency(amount);
-  };
-
-  // Format date
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-IN');
   };
 
   return (
@@ -198,7 +182,7 @@ const InvoiceHistory = () => {
             <tbody>
               {paginatedInvoices.length > 0 ? (
                 paginatedInvoices.map((invoice) => (
-                  <tr key={invoice.id} className={isOverdue(invoice) ? 'overdue-row' : ''}>
+                  <tr key={invoice.id} className={isInvoiceOverdue(invoice) ? 'overdue-row' : ''}>
                     <td>
                       <strong>{invoice.invoiceNumber}</strong>
                     </td>
@@ -210,17 +194,17 @@ const InvoiceHistory = () => {
                     </td>
                     <td>{formatDate(invoice.createdDate)}</td>
                     <td>
-                      <span className={isOverdue(invoice) ? 'text-danger' : ''}>
+                      <span className={isInvoiceOverdue(invoice) ? 'text-danger' : ''}>
                         {formatDate(invoice.dueDate)}
-                        {isOverdue(invoice) && ' ⚠️'}
+                        {isInvoiceOverdue(invoice) && ' ⚠️'}
                       </span>
                     </td>
                     <td>
                       <strong>{formatCurrency(invoice.totalAmount)}</strong>
                     </td>
                     <td>
-                      <span className={getStatusBadgeClass(isOverdue(invoice) ? 'overdue' : invoice.status)}>
-                        {isOverdue(invoice) ? 'Overdue' : invoice.status}
+                      <span className={getInvoiceStatusClass(isInvoiceOverdue(invoice) ? 'overdue' : invoice.status)}>
+                        {isInvoiceOverdue(invoice) ? 'Overdue' : invoice.status}
                       </span>
                     </td>
                     <td>
@@ -279,32 +263,15 @@ const InvoiceHistory = () => {
         </div>
 
         {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="pagination">
-            <button
-              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-              disabled={currentPage === 1}
-              className="pagination-btn"
-            >
-              ◀ Previous
-            </button>
-            
-            <div className="pagination-info">
-              <span>Page {currentPage} of {totalPages}</span>
-              <span className="results-count">
-                ({filteredInvoices.length} invoice{filteredInvoices.length !== 1 ? 's' : ''})
-              </span>
-            </div>
-            
-            <button
-              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-              disabled={currentPage === totalPages}
-              className="pagination-btn"
-            >
-              Next ▶
-            </button>
-          </div>
-        )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          startIndex={startIndex}
+          pageSize={itemsPerPage}
+          totalItems={filteredInvoices.length}
+          itemLabel="invoice"
+        />
       </div>
 
       {/* Quick Actions */}
@@ -334,7 +301,7 @@ const InvoiceHistory = () => {
             </button>
             <button 
               onClick={() => {
-                const overdueInvoices = invoices.filter(inv => invoiceService.isOverdue(inv));
+                const overdueInvoices = invoices.filter(isInvoiceOverdue);
                 if (overdueInvoices.length > 0) {
                   addNotificationToHistory({
                     type: 'billing',

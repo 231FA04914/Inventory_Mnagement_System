@@ -1,5 +1,11 @@
 // Notification Service for Email/SMS delivery
 // This service handles sending notifications via multiple channels
+import { generateNumericId } from "../utils/id";
+import {
+  getExpiryThresholds,
+  getStockThresholds
+} from "../utils/inventoryStatus";
+import { dayLabel } from "../utils/format";
 
 class NotificationService {
   constructor() {
@@ -93,16 +99,15 @@ class NotificationService {
 
   // Send low stock alert via multiple channels
   async sendLowStockAlert(product, threshold, settings) {
-    const results = [];
-    
     if (!this.isEnabled || !settings.notifications.lowStock) {
-      return results;
+      return [];
     }
 
+    const { criticalThreshold } = getStockThresholds({ lowStockThreshold: threshold });
     const isLowStock = parseInt(product.stock) <= threshold;
-    const isCritical = parseInt(product.stock) <= Math.floor(threshold / 2);
+    const isCritical = parseInt(product.stock) <= criticalThreshold;
     
-    if (!isLowStock) return results;
+    if (!isLowStock) return [];
 
     // Prepare notification content
     const urgencyLevel = isCritical ? 'CRITICAL' : 'WARNING';
@@ -112,51 +117,24 @@ class NotificationService {
     const emailMessage = this.generateEmailTemplate(product, threshold, isCritical);
     const smsMessage = this.generateSMSTemplate(product, threshold, isCritical);
 
-    // Send email notifications
-    if (settings.notifications.email && settings.notificationContacts?.email) {
-      const emailResult = await this.sendEmail(
-        settings.notificationContacts.email,
-        emailSubject,
-        emailMessage,
-        { ...product, threshold }
-      );
-      results.push({ type: 'email', ...emailResult });
-    }
-
-    // Send SMS notifications
-    if (settings.notifications.sms && settings.notificationContacts?.phone) {
-      const smsResult = await this.sendSMS(
-        settings.notificationContacts.phone,
-        smsMessage,
-        { ...product, threshold }
-      );
-      results.push({ type: 'sms', ...smsResult });
-    }
-
-    // Send push notifications (for future use)
-    if (settings.notifications.push && settings.userId) {
-      const pushResult = await this.sendPushNotification(
-        settings.userId,
-        emailSubject,
-        smsMessage,
-        product
-      );
-      results.push({ type: 'push', ...pushResult });
-    }
-
-    return results;
+    return this.dispatchChannels(settings, {
+      subject: emailSubject,
+      emailMessage,
+      smsMessage,
+      data: { ...product, threshold },
+      pushTitle: emailSubject,
+      pushBody: smsMessage
+    });
   }
 
   // Send expiry alert via multiple channels
   async sendExpiryAlert(product, daysUntilExpiry, settings) {
-    const results = [];
-    
     if (!this.isEnabled || !settings.notifications.expiryWarning) {
-      return results;
+      return [];
     }
 
     // Determine urgency level
-    const criticalDays = settings.criticalExpiryDays || 3;
+    const { criticalDays } = getExpiryThresholds(settings);
     const isExpired = daysUntilExpiry < 0;
     const isCritical = daysUntilExpiry >= 0 && daysUntilExpiry <= criticalDays;
     
@@ -176,34 +154,54 @@ class NotificationService {
     const emailMessage = this.generateExpiryEmailTemplate(product, daysUntilExpiry, isExpired, isCritical);
     const smsMessage = this.generateExpirySMSTemplate(product, daysUntilExpiry, isExpired, isCritical);
 
-    // Send email notifications
+    return this.dispatchChannels(settings, {
+      subject: emailSubject,
+      emailMessage,
+      smsMessage,
+      data: { ...product, daysUntilExpiry },
+      pushTitle: emailSubject,
+      pushBody: smsMessage
+    });
+  }
+
+  async dispatchChannels(settings, {
+    subject,
+    emailMessage,
+    smsMessage,
+    data,
+    pushTitle,
+    pushBody
+  }) {
+    const results = [];
+
     if (settings.notifications.email && settings.notificationContacts?.email) {
       const emailResult = await this.sendEmail(
         settings.notificationContacts.email,
-        emailSubject,
+        subject,
         emailMessage,
-        { ...product, daysUntilExpiry }
+        data
       );
       results.push({ type: 'email', ...emailResult });
     }
 
-    // Send SMS notifications
     if (settings.notifications.sms && settings.notificationContacts?.phone) {
       const smsResult = await this.sendSMS(
         settings.notificationContacts.phone,
         smsMessage,
-        { ...product, daysUntilExpiry }
+        data
       );
       results.push({ type: 'sms', ...smsResult });
     }
 
-    // Send push notifications (for future use)
     if (settings.notifications.push && settings.userId) {
+      const pushData = { ...data };
+      delete pushData.threshold;
+      delete pushData.daysUntilExpiry;
       const pushResult = await this.sendPushNotification(
         settings.userId,
-        emailSubject,
-        smsMessage,
-        product
+        pushTitle,
+        pushBody,
+        pushData
       );
       results.push({ type: 'push', ...pushResult });
     }
@@ -256,7 +254,7 @@ IMS Alert System
     } else if (isCritical) {
       urgency = 'CRITICAL EXPIRY';
       action = 'USE OR SELL IMMEDIATELY';
-      statusMessage = `This product expires in ${daysUntilExpiry} day${daysUntilExpiry !== 1 ? 's' : ''} and requires immediate attention.`;
+      statusMessage = `This product expires in ${dayLabel(daysUntilExpiry)} and requires immediate attention.`;
     } else {
       urgency = 'EXPIRY WARNING';
       action = 'Plan to use or sell soon';
@@ -300,7 +298,7 @@ IMS Alert System
     } else if (isCritical) {
       emoji = '🚨';
       urgency = 'CRITICAL';
-      message = `${emoji} ${urgency} EXPIRY: ${product.name} expires in ${daysUntilExpiry} day${daysUntilExpiry !== 1 ? 's' : ''}! Use/sell now - IMS`;
+      message = `${emoji} ${urgency} EXPIRY: ${product.name} expires in ${dayLabel(daysUntilExpiry)}! Use/sell now - IMS`;
     } else {
       emoji = '⚠️';
       urgency = 'WARNING';
@@ -313,7 +311,7 @@ IMS Alert System
   // Log notification for history
   logNotification(type, recipient, subject, message, status, error = null) {
     const logEntry = {
-      id: Date.now() + Math.random(),
+      id: generateNumericId(),
       type: type.toUpperCase(),
       recipient,
       subject,

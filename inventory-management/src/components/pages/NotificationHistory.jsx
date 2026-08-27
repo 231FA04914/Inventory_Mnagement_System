@@ -1,5 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNotification } from "../../contexts/NotificationContext.jsx";
+import {
+  getDeliveryChannelIcon,
+  getDeliveryStatusIcon
+} from "../../utils/statusMeta";
 import "../styles/global.css";
 
 const NotificationHistory = () => {
@@ -29,24 +33,6 @@ const NotificationHistory = () => {
     if (window.confirm("Are you sure you want to clear all notification history?")) {
       clearNotificationHistory();
       setHistory([]);
-    }
-  };
-
-  const getStatusIcon = (status) => {
-    switch (status.toLowerCase()) {
-      case 'sent': return '✅';
-      case 'failed': return '❌';
-      case 'pending': return '⏳';
-      default: return '📧';
-    }
-  };
-
-  const getTypeIcon = (type) => {
-    switch (type.toLowerCase()) {
-      case 'email': return '📧';
-      case 'sms': return '📱';
-      case 'push': return '🔔';
-      default: return '📬';
     }
   };
 
@@ -118,12 +104,12 @@ const NotificationHistory = () => {
                   <tr key={notification.id}>
                     <td>
                       <span className={`status-badge status-${notification.status.toLowerCase()}`}>
-                        {getStatusIcon(notification.status)} {notification.status}
+                        {getDeliveryStatusIcon(notification.status)} {notification.status}
                       </span>
                     </td>
                     <td>
                       <span className="type-badge">
-                        {getTypeIcon(notification.type)} {notification.type}
+                        {getDeliveryChannelIcon(notification.type)} {notification.type}
                       </span>
                     </td>
                     <td>{notification.recipient}</td>

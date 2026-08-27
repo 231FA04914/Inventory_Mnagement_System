@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useForm } from "../../hooks/useForm";
 import "../styles/global.css";
 
 const Suppliers = () => {
@@ -7,11 +8,10 @@ const Suppliers = () => {
     { id: 2, name: "XYZ Suppliers", contact: "9123456789", email: "xyz@yahoo.com" },
   ]);
 
-  const [form, setForm] = useState({ name: "", contact: "", email: "" });
+  const { values: form, setValues, handleChange, reset } = useForm({
+    name: "", contact: "", email: ""
+  });
   const [editingId, setEditingId] = useState(null);
-
-  const handleChange = (e) =>
-    setForm({ ...form, [e.target.name]: e.target.value });
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -27,11 +27,11 @@ const Suppliers = () => {
     } else {
       setSuppliers([...suppliers, { id: Date.now(), ...form }]);
     }
-    setForm({ name: "", contact: "", email: "" });
+    reset();
   };
 
   const handleEdit = (s) => {
-    setForm({ name: s.name, contact: s.contact, email: s.email });
+    setValues({ name: s.name, contact: s.contact, email: s.email });
     setEditingId(s.id);
   };
 

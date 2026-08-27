@@ -1,5 +1,10 @@
 import { useEffect, useRef } from "react";
 import { useNotification } from "../contexts/NotificationContext";
+import {
+  filterCriticalStockProducts,
+  filterLowStockProducts,
+  getStockThresholds
+} from "../utils/inventoryStatus";
 
 export const useLowStockMonitor = (products, settings) => {
   const notificationContext = useNotification();
@@ -16,12 +21,10 @@ export const useLowStockMonitor = (products, settings) => {
       return;
     }
 
-    const threshold = settings.lowStockThreshold || 10;
-    const criticalThreshold = Math.floor(threshold / 2); // Half of threshold is critical
+    const { threshold, criticalThreshold } = getStockThresholds(settings);
 
     products.forEach(async (product) => {
       const stock = parseInt(product.stock) || 0;
-      const productKey = `${product.id}-${stock}`;
 
       // Critical stock (out of stock or very low)
       if (stock <= criticalThreshold && !alertedProducts.current.has(`critical-${product.id}`)) {
@@ -79,29 +82,26 @@ export const useLowStockMonitor = (products, settings) => {
     // Clean up alerts for products that no longer exist
     const currentProductIds = new Set(products.map(p => p.id));
     alertedProducts.current.forEach(alertKey => {
-      const productId = parseInt(alertKey.split('-')[1]);
-      if (!currentProductIds.has(productId)) {
+      const productId = alertKey.split('-').pop();
+      if (![...currentProductIds].some(id => String(id) === productId)) {
         alertedProducts.current.delete(alertKey);
       }
     });
 
-  }, [products, settings, addLowStockAlert, addCriticalStockAlert, sendLowStockNotification]);
+  }, [products, settings, addNotificationToHistory, sendLowStockNotification]);
 
   // Function to get low stock products for display
   const getLowStockProducts = () => {
     if (!products || !settings) return [];
     
-    const threshold = settings.lowStockThreshold || 10;
-    return products.filter(product => parseInt(product.stock) <= threshold);
+    return filterLowStockProducts(products, settings);
   };
 
   // Function to get critical stock products
   const getCriticalStockProducts = () => {
     if (!products || !settings) return [];
     
-    const threshold = settings.lowStockThreshold || 10;
-    const criticalThreshold = Math.floor(threshold / 2);
-    return products.filter(product => parseInt(product.stock) <= criticalThreshold);
+    return filterCriticalStockProducts(products, settings);
   };
 
   return {

@@ -1,7 +1,21 @@
 import { useState } from "react";
 import { useInventory } from "../../contexts/InventoryContext";
-import { useExpiryMonitor } from "../../hooks/useExpiryMonitor";
 import { useAuth } from "../../contexts/AuthContext";
+import { useForm } from "../../hooks/useForm";
+import { usePaginatedList } from "../../hooks/usePaginatedList";
+import Pagination from "../Pagination";
+import {
+  filterCriticalExpiryProducts,
+  filterCriticalStockProducts,
+  filterExpiredProducts,
+  filterExpiringProducts,
+  filterLowStockProducts,
+  getDaysUntilExpiry,
+  getExpiryStatus,
+  getExpiryStatusClass,
+  getStockStatusClass
+} from "../../utils/inventoryStatus";
+import { dayLabel } from "../../utils/format";
 import RoleGuard from "../RoleGuard";
 import "../styles/global.css";
 
@@ -25,12 +39,6 @@ const Products = () => {
   const { 
     products = [], 
     settings = {}, 
-    getLowStockProducts = () => [], 
-    getCriticalStockProducts = () => [],
-    getExpiringProducts = () => [],
-    getCriticalExpiryProducts = () => [],
-    getExpiredProducts = () => [],
-    getDaysUntilExpiry = () => 0,
     addProduct = () => {}, 
     updateProduct = () => {}, 
     deleteProduct = () => {} 
@@ -39,23 +47,7 @@ const Products = () => {
   // Debug: Log products count
   console.log('Products page - products count:', products.length);
 
-  // Temporarily disable expiry monitoring to test
-  // const { getExpiryStatus = () => ({}), getExpiryStatusClass = () => '' } = useExpiryMonitor(products, settings) || {};
-  const getExpiryStatus = () => ({ status: 'normal', daysUntilExpiry: 0 });
-  const getExpiryStatusClass = () => 'expiry-normal';
-
-  // Function to get stock status class
-  const getStockStatusClass = (product) => {
-    const stock = parseInt(product.stock);
-    const threshold = settings.lowStockThreshold || 10; // Default threshold
-    const criticalThreshold = Math.floor(threshold / 2);
-    
-    if (stock <= criticalThreshold) return 'stock-critical';
-    if (stock <= threshold) return 'stock-low';
-    return 'stock-normal';
-  };
-
-  const [form, setForm] = useState({
+  const { values: form, setValues, handleChange, reset } = useForm({
     name: "",
     category: "",
     stock: "",
@@ -64,12 +56,7 @@ const Products = () => {
   });
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
-
-  // ✅ Handle input change
-  const handleChange = (e) =>
-    setForm({ ...form, [e.target.name]: e.target.value });
 
   // ✅ Add / Update product
   const handleSubmit = (e) => {
@@ -94,12 +81,12 @@ const Products = () => {
         expiryDate: form.expiryDate || null,
       });
     }
-    setForm({ name: "", category: "", stock: "", unit: "", expiryDate: "" });
+    reset();
   };
 
   // ✅ Edit product
   const handleEdit = (product) => {
-    setForm({
+    setValues({
       name: product.name,
       category: product.category,
       stock: product.stock,
@@ -125,23 +112,21 @@ const Products = () => {
 
   // ✅ Search filter with low stock and expiry filtering
   const filteredProducts = products.filter((p) => {
-    const threshold = settings.lowStockThreshold || 10; // Default threshold
-    
     // Handle special filters
     if (search === "low-stock-filter") {
-      return parseInt(p.stock) <= threshold;
+      return filterLowStockProducts([p], settings).length > 0;
     }
     if (search === "critical-stock-filter") {
-      return parseInt(p.stock) <= Math.floor(threshold / 2);
+      return filterCriticalStockProducts([p], settings).length > 0;
     }
     if (search === "expiring-filter") {
-      return getExpiringProducts().some(ep => ep.id === p.id);
+      return filterExpiringProducts([p], settings).length > 0;
     }
     if (search === "critical-expiry-filter") {
-      return getCriticalExpiryProducts().some(ep => ep.id === p.id);
+      return filterCriticalExpiryProducts([p], settings).length > 0;
     }
     if (search === "expired-filter") {
-      return getExpiredProducts().some(ep => ep.id === p.id);
+      return filterExpiredProducts([p], settings).length > 0;
     }
     
     // Regular search
@@ -153,12 +138,12 @@ const Products = () => {
   });
 
   // ✅ Pagination
-  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedProducts = filteredProducts.slice(
-    startIndex,
-    startIndex + itemsPerPage
-  );
+  const {
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    pageItems: paginatedProducts
+  } = usePaginatedList(filteredProducts, itemsPerPage);
 
   return (
     <div className="page-container">
@@ -259,7 +244,7 @@ const Products = () => {
           }}
           className={search === "low-stock-filter" ? "active" : ""}
         >
-          Low Stock ({getLowStockProducts().length})
+          Low Stock ({filterLowStockProducts(products, settings).length})
         </button>
         <button 
           onClick={() => {
@@ -268,7 +253,7 @@ const Products = () => {
           }}
           className={search === "critical-stock-filter" ? "active" : ""}
         >
-          Critical Stock ({getCriticalStockProducts().length})
+          Critical Stock ({filterCriticalStockProducts(products, settings).length})
         </button>
       </div>
 
@@ -282,7 +267,7 @@ const Products = () => {
           }}
           className={search === "expiring-filter" ? "active" : ""}
         >
-          ⚠️ Expiring Soon ({getExpiringProducts().length})
+          ⚠️ Expiring Soon ({filterExpiringProducts(products, settings).length})
         </button>
         <button 
           onClick={() => {
@@ -291,7 +276,7 @@ const Products = () => {
           }}
           className={search === "critical-expiry-filter" ? "active" : ""}
         >
-          🚨 Critical Expiry ({getCriticalExpiryProducts().length})
+          🚨 Critical Expiry ({filterCriticalExpiryProducts(products, settings).length})
         </button>
         <button 
           onClick={() => {
@@ -300,7 +285,7 @@ const Products = () => {
           }}
           className={search === "expired-filter" ? "active" : ""}
         >
-          💀 Expired ({getExpiredProducts().length})
+          💀 Expired ({filterExpiredProducts(products, settings).length})
         </button>
       </div>
 
@@ -320,39 +305,39 @@ const Products = () => {
         <tbody>
           {paginatedProducts.length > 0 ? (
             paginatedProducts.map((p) => {
-              const expiryStatus = getExpiryStatus(p);
+              const expiryStatus = getExpiryStatus(p, settings);
               const daysUntilExpiry = getDaysUntilExpiry(p.expiryDate);
               
               return (
                 <tr key={p.id}>
                   <td>{p.name}</td>
                   <td>{p.category}</td>
-                  <td className={getStockStatusClass(p)}>
+                  <td className={getStockStatusClass(p, settings)}>
                     {p.stock}
-                    {parseInt(p.stock) <= (settings.lowStockThreshold || 10) && (
+                    {filterLowStockProducts([p], settings).length > 0 && (
                       <span style={{marginLeft: '0.5rem', fontSize: '0.8rem'}}>
-                        {parseInt(p.stock) <= Math.floor((settings.lowStockThreshold || 10) / 2) ? '🚨' : '⚠️'}
+                        {filterCriticalStockProducts([p], settings).length > 0 ? '🚨' : '⚠️'}
                       </span>
                     )}
                   </td>
                   <td>{p.unit}</td>
                   <td>
                     {p.expiryDate ? (
-                      <span className={getExpiryStatusClass(p)}>
+                      <span className={getExpiryStatusClass(expiryStatus.status)}>
                         {new Date(p.expiryDate).toLocaleDateString()}
                       </span>
                     ) : (
                       <span style={{color: '#666', fontStyle: 'italic'}}>No expiry</span>
                     )}
                   </td>
-                  <td className={getExpiryStatusClass(p)}>
+                  <td className={getExpiryStatusClass(expiryStatus.status)}>
                     {p.expiryDate ? (
                       <>
                         {expiryStatus.status === 'expired' && (
                           <span>💀 Expired ({Math.abs(daysUntilExpiry)} days ago)</span>
                         )}
                         {expiryStatus.status === 'critical' && (
-                          <span>🚨 Expires in {daysUntilExpiry} day{daysUntilExpiry !== 1 ? 's' : ''}</span>
+                          <span>🚨 Expires in {dayLabel(daysUntilExpiry)}</span>
                         )}
                         {expiryStatus.status === 'warning' && (
                           <span>⚠️ Expires in {daysUntilExpiry} days</span>
@@ -388,27 +373,13 @@ const Products = () => {
       </table>
 
       {/* ✅ Pagination */}
-      {totalPages > 1 && (
-        <div className="pagination">
-          <button
-            onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-            disabled={currentPage === 1}
-          >
-            ◀ Prev
-          </button>
-          <span>
-            Page {currentPage} of {totalPages}
-          </span>
-          <button
-            onClick={() =>
-              setCurrentPage((p) => Math.min(p + 1, totalPages))
-            }
-            disabled={currentPage === totalPages}
-          >
-            Next ▶
-          </button>
-        </div>
-      )}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        startIndex={(currentPage - 1) * itemsPerPage}
+        pageSize={itemsPerPage}
+      />
     </div>
   );
 };

@@ -1,5 +1,10 @@
 import { createContext, useContext, useState, useCallback } from "react";
 import invoiceService from "../services/InvoiceService.js";
+import { useLoadingState } from "../hooks/useLoadingState";
+import {
+  calculateInvoiceTotals,
+  isInvoiceOverdue
+} from "../utils/invoice";
 
 const BillingContext = createContext();
 
@@ -72,7 +77,7 @@ export const BillingProvider = ({ children }) => {
     dueDate: ""
   });
 
-  const [isLoading, setIsLoading] = useState(false);
+  const { isLoading, run } = useLoadingState();
 
   // Generate next invoice number
   const generateInvoiceNumber = useCallback(() => {
@@ -88,18 +93,6 @@ export const BillingProvider = ({ children }) => {
   }, [invoices]);
 
   // Calculate invoice totals
-  const calculateInvoiceTotals = useCallback((items, taxRate = 18, discount = 0) => {
-    const subtotal = items.reduce((sum, item) => sum + (item.quantity * item.price), 0);
-    const taxAmount = (subtotal * taxRate) / 100;
-    const totalAmount = subtotal + taxAmount - discount;
-    
-    return {
-      subtotal,
-      taxAmount,
-      totalAmount: Math.max(0, totalAmount)
-    };
-  }, []);
-
   // Add item to current invoice
   const addItemToInvoice = useCallback((product, quantity, price) => {
     const newItem = {
@@ -137,9 +130,7 @@ export const BillingProvider = ({ children }) => {
   }, []);
 
   // Create new invoice
-  const createInvoice = useCallback(async (invoiceData) => {
-    setIsLoading(true);
-    try {
+  const createInvoice = useCallback((invoiceData) => run(async () => {
       const invoiceNumber = generateInvoiceNumber();
       const totals = calculateInvoiceTotals(invoiceData.items, invoiceData.taxRate, invoiceData.discount);
       
@@ -169,13 +160,10 @@ export const BillingProvider = ({ children }) => {
       });
 
       return newInvoice;
-    } catch (error) {
-      console.error('Failed to create invoice:', error);
-      throw error;
-    } finally {
-      setIsLoading(false);
-    }
-  }, [generateInvoiceNumber, calculateInvoiceTotals]);
+    }, {
+      errorMessage: 'Failed to create invoice:',
+      rethrow: true
+    }), [generateInvoiceNumber, run]);
 
   // Update invoice status
   const updateInvoiceStatus = useCallback((invoiceId, status) => {
@@ -196,30 +184,20 @@ export const BillingProvider = ({ children }) => {
   }, []);
 
   // Generate PDF invoice
-  const generateInvoicePDF = useCallback(async (invoice) => {
-    setIsLoading(true);
-    try {
+  const generateInvoicePDF = useCallback((invoice) => run(async () => {
       const pdfBlob = await invoiceService.generatePDF(invoice);
       return pdfBlob;
-    } catch (error) {
-      console.error('Failed to generate PDF:', error);
-      throw error;
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    }, {
+      errorMessage: 'Failed to generate PDF:',
+      rethrow: true
+    }), [run]);
 
   // Get invoice statistics
   const getInvoiceStats = useCallback(() => {
     const totalInvoices = invoices.length;
     const paidInvoices = invoices.filter(inv => inv.status === 'paid').length;
     const pendingInvoices = invoices.filter(inv => inv.status === 'pending').length;
-    const overdueInvoices = invoices.filter(inv => {
-      if (inv.status !== 'pending') return false;
-      const dueDate = new Date(inv.dueDate);
-      const today = new Date();
-      return dueDate < today;
-    }).length;
+    const overdueInvoices = invoices.filter(isInvoiceOverdue).length;
 
     const totalRevenue = invoices
       .filter(inv => inv.status === 'paid')
