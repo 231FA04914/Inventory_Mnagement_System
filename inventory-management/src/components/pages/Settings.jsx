@@ -5,6 +5,45 @@ import { useNotification } from "../../contexts/NotificationContext.jsx";
 // import { useAlert } from "../../contexts/AlertContext.jsx"; // Disabled - using notifications instead
 import "../styles/global.css";
 
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const IMPORT_COLLECTIONS = ["products", "suppliers", "orders"];
+const FORBIDDEN_KEYS = ["__proto__", "constructor", "prototype"];
+
+// Reject imported files that aren't a plain collection of records, or that try
+// to smuggle in prototype-polluting keys.
+const validateImportedData = (data) => {
+  const errors = [];
+
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return { isValid: false, errors: ["expected a JSON object"] };
+  }
+
+  const knownCollections = IMPORT_COLLECTIONS.filter((key) => key in data);
+  if (knownCollections.length === 0) {
+    errors.push(`expected at least one of: ${IMPORT_COLLECTIONS.join(", ")}`);
+  }
+
+  knownCollections.forEach((key) => {
+    const records = data[key];
+    if (!Array.isArray(records)) {
+      errors.push(`"${key}" must be an array`);
+      return;
+    }
+    const hasInvalidRecord = records.some(
+      (record) =>
+        !record ||
+        typeof record !== "object" ||
+        Array.isArray(record) ||
+        Object.keys(record).some((field) => FORBIDDEN_KEYS.includes(field))
+    );
+    if (hasInvalidRecord) {
+      errors.push(`"${key}" contains invalid records`);
+    }
+  });
+
+  return { isValid: errors.length === 0, errors };
+};
+
 const Settings = () => {
   const { isAdmin } = useAuth();
   const { settings: globalSettings, updateSettings } = useInventory();
@@ -129,19 +168,28 @@ const Settings = () => {
 
   const handleImportData = (event) => {
     const file = event.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const importedData = JSON.parse(e.target.result);
-          console.log("Imported data:", importedData);
-          alert("Data imported successfully! (Demo - check console)");
-        } catch (error) {
-          alert("Error importing data. Please check file format.");
-        }
-      };
-      reader.readAsText(file);
+    if (!file) return;
+
+    if (file.size > MAX_IMPORT_BYTES) {
+      alert("File is too large to import (limit 2 MB).");
+      return;
     }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const importedData = JSON.parse(e.target.result);
+        const validation = validateImportedData(importedData);
+        if (!validation.isValid) {
+          alert(`Import rejected: ${validation.errors.join(", ")}`);
+          return;
+        }
+        alert("Data imported successfully! (Demo)");
+      } catch (error) {
+        alert("Error importing data. Please check file format.");
+      }
+    };
+    reader.readAsText(file);
   };
 
   return (
