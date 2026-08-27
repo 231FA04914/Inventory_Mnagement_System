@@ -1,6 +1,20 @@
 // Invoice Service for PDF generation and invoice management
 // This service handles invoice PDF generation and calculations
 
+const HTML_ESCAPES = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+};
+
+// Escape values before interpolating them into generated invoice markup
+const escapeHtml = (value) => {
+  if (value === null || value === undefined) return '';
+  return String(value).replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+};
+
 class InvoiceService {
   constructor() {
     this.companyInfo = {
@@ -25,12 +39,6 @@ class InvoiceService {
       
       // Create blob for download
       const blob = new Blob([htmlContent], { type: 'text/html' });
-      
-      console.log('📄 PDF Invoice generated successfully:', {
-        invoiceNumber: invoice.invoiceNumber,
-        customer: invoice.customerName,
-        amount: invoice.totalAmount
-      });
 
       return blob;
     } catch (error) {
@@ -41,8 +49,8 @@ class InvoiceService {
 
   // Generate HTML content for invoice
   generateInvoiceHTML(invoice) {
-    const formatCurrency = (amount) => `₹${amount.toLocaleString('en-IN')}`;
-    const formatDate = (date) => new Date(date).toLocaleDateString('en-IN');
+    const formatCurrency = (amount) => escapeHtml(`₹${Number(amount ?? 0).toLocaleString('en-IN')}`);
+    const formatDate = (date) => escapeHtml(new Date(date).toLocaleDateString('en-IN'));
 
     return `
 <!DOCTYPE html>
@@ -50,7 +58,7 @@ class InvoiceService {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Invoice ${invoice.invoiceNumber}</title>
+    <title>Invoice ${escapeHtml(invoice.invoiceNumber)}</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -197,25 +205,25 @@ class InvoiceService {
     <div class="invoice-container">
         <div class="header">
             <div class="company-info">
-                <h1>${this.companyInfo.name}</h1>
-                <p>${this.companyInfo.address}</p>
-                <p>Phone: ${this.companyInfo.phone}</p>
-                <p>Email: ${this.companyInfo.email}</p>
-                <p>Tax ID: ${this.companyInfo.taxId}</p>
+                <h1>${escapeHtml(this.companyInfo.name)}</h1>
+                <p>${escapeHtml(this.companyInfo.address)}</p>
+                <p>Phone: ${escapeHtml(this.companyInfo.phone)}</p>
+                <p>Email: ${escapeHtml(this.companyInfo.email)}</p>
+                <p>Tax ID: ${escapeHtml(this.companyInfo.taxId)}</p>
             </div>
             <div class="invoice-info">
-                <h2 class="invoice-number">${invoice.invoiceNumber}</h2>
-                <p><span class="status ${invoice.status}">${invoice.status}</span></p>
+                <h2 class="invoice-number">${escapeHtml(invoice.invoiceNumber)}</h2>
+                <p><span class="status ${escapeHtml(invoice.status)}">${escapeHtml(invoice.status)}</span></p>
             </div>
         </div>
 
         <div class="invoice-details">
             <div class="bill-to">
                 <h3>Bill To:</h3>
-                <p><strong>${invoice.customerName}</strong></p>
-                <p>${invoice.customerEmail}</p>
-                <p>${invoice.customerPhone}</p>
-                <p>${invoice.customerAddress}</p>
+                <p><strong>${escapeHtml(invoice.customerName)}</strong></p>
+                <p>${escapeHtml(invoice.customerEmail)}</p>
+                <p>${escapeHtml(invoice.customerPhone)}</p>
+                <p>${escapeHtml(invoice.customerAddress)}</p>
             </div>
             <div class="invoice-meta">
                 <h3>Invoice Details:</h3>
@@ -237,8 +245,8 @@ class InvoiceService {
             <tbody>
                 ${invoice.items.map(item => `
                     <tr>
-                        <td>${item.name}</td>
-                        <td class="text-right">${item.quantity}</td>
+                        <td>${escapeHtml(item.name)}</td>
+                        <td class="text-right">${escapeHtml(item.quantity)}</td>
                         <td class="text-right">${formatCurrency(item.price)}</td>
                         <td class="text-right">${formatCurrency(item.total)}</td>
                     </tr>
@@ -253,7 +261,7 @@ class InvoiceService {
                     <td class="text-right">${formatCurrency(invoice.subtotal)}</td>
                 </tr>
                 <tr>
-                    <td>Tax (${invoice.taxRate}%):</td>
+                    <td>Tax (${escapeHtml(invoice.taxRate)}%):</td>
                     <td class="text-right">${formatCurrency(invoice.taxAmount)}</td>
                 </tr>
                 ${invoice.discount > 0 ? `
@@ -272,13 +280,13 @@ class InvoiceService {
         ${invoice.notes ? `
         <div class="notes">
             <h4>Notes:</h4>
-            <p>${invoice.notes}</p>
+            <p>${escapeHtml(invoice.notes)}</p>
         </div>
         ` : ''}
 
         <div class="footer">
             <p>Thank you for your business!</p>
-            <p>Generated on ${formatDate(new Date().toISOString().split('T')[0])} by ${this.companyInfo.name}</p>
+            <p>Generated on ${formatDate(new Date().toISOString().split('T')[0])} by ${escapeHtml(this.companyInfo.name)}</p>
         </div>
     </div>
 </body>

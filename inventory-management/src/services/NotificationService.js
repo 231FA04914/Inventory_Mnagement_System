@@ -29,7 +29,6 @@ class NotificationService {
       // Log the notification
       this.logNotification('email', to, subject, message, 'sent');
 
-      console.log('📧 Email sent successfully:', emailData);
       return { success: true, data: emailData };
     } catch (error) {
       console.error('❌ Email sending failed:', error);
@@ -58,7 +57,6 @@ class NotificationService {
       // Log the notification
       this.logNotification('sms', to, 'Low Stock Alert', message, 'sent');
 
-      console.log('📱 SMS sent successfully:', smsData);
       return { success: true, data: smsData };
     } catch (error) {
       console.error('❌ SMS sending failed:', error);
@@ -82,7 +80,6 @@ class NotificationService {
       await new Promise(resolve => setTimeout(resolve, 500));
 
       this.logNotification('push', userId, title, message, 'sent');
-      console.log('🔔 Push notification sent:', pushData);
       return { success: true, data: pushData };
     } catch (error) {
       console.error('❌ Push notification failed:', error);
