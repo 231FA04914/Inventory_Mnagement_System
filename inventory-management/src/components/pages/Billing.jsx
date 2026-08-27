@@ -135,10 +135,11 @@ const Billing = () => {
         channels: ["system"]
       });
     } catch (error) {
+      console.error('Failed to create invoice:', error);
       addNotificationToHistory({
         type: 'userAction',
         title: 'Creation Failed',
-        message: 'Failed to create invoice. Please try again.',
+        message: `Failed to create invoice: ${error.message || 'unexpected error'}. Please try again.`,
         channels: ["system"]
       });
     }

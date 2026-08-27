@@ -77,8 +77,8 @@ export const NotificationProvider = ({ children }) => {
       
       return results;
     } catch (error) {
-      console.error('Failed to send notification:', error);
-      return [];
+      console.error('Failed to send low stock notification:', error);
+      throw error;
     } finally {
       setIsLoading(false);
     }
@@ -98,7 +98,7 @@ export const NotificationProvider = ({ children }) => {
       return results;
     } catch (error) {
       console.error('Failed to send expiry notification:', error);
-      return [];
+      throw error;
     } finally {
       setIsLoading(false);
     }
@@ -117,7 +117,7 @@ export const NotificationProvider = ({ children }) => {
       return results;
     } catch (error) {
       console.error('Failed to test notifications:', error);
-      return [];
+      throw error;
     } finally {
       setIsLoading(false);
     }

@@ -16,11 +16,29 @@ export const AuthProvider = ({ children }) => {
 
   // Load user from localStorage on app start
   useEffect(() => {
-    const savedUser = localStorage.getItem('inventoryUser');
-    if (savedUser) {
+    let savedUser = null;
+    try {
+      savedUser = localStorage.getItem('inventoryUser');
+    } catch (error) {
+      console.error('Unable to read the stored session:', error);
+      return;
+    }
+
+    if (!savedUser) {
+      return;
+    }
+
+    try {
       const userData = JSON.parse(savedUser);
       setUser(userData);
       setIsAuthenticated(true);
+    } catch (error) {
+      console.error('Stored session is corrupted and was discarded:', error);
+      try {
+        localStorage.removeItem('inventoryUser');
+      } catch (removeError) {
+        console.error('Unable to clear the corrupted session:', removeError);
+      }
     }
   }, []);
 
@@ -71,18 +89,33 @@ export const AuthProvider = ({ children }) => {
 
       setUser(userData);
       setIsAuthenticated(true);
-      localStorage.setItem('inventoryUser', JSON.stringify(userData));
+
+      // Persistence is best effort: a full or unavailable store must not fail the login
+      try {
+        localStorage.setItem('inventoryUser', JSON.stringify(userData));
+      } catch (error) {
+        console.error('Unable to persist the session, it will not survive a reload:', error);
+      }
+
       return { success: true, user: userData };
       
     } catch (error) {
-      return { success: false, message: 'Login failed. Please try again.' };
+      console.error('Login failed:', error);
+      return {
+        success: false,
+        message: `Login failed: ${error.message || 'unexpected error'}. Please try again.`
+      };
     }
   };
 
   const logout = () => {
     setUser(null);
     setIsAuthenticated(false);
-    localStorage.removeItem('inventoryUser');
+    try {
+      localStorage.removeItem('inventoryUser');
+    } catch (error) {
+      console.error('Unable to clear the stored session:', error);
+    }
   };
 
   const hasPermission = (permission) => {
