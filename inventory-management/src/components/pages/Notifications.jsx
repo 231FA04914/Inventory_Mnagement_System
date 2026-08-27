@@ -1,5 +1,12 @@
 import { useState } from "react";
 import { useNotification } from "../../contexts/NotificationContext";
+import { usePaginatedList } from "../../hooks/usePaginatedList";
+import Pagination from "../Pagination";
+import { formatRelativeDate, todayInputValue } from "../../utils/format";
+import {
+  getNotificationIcon,
+  getNotificationTypeClass
+} from "../../utils/statusMeta";
 // import { useAlert } from "../../contexts/AlertContext"; // Disabled - using notifications instead
 import "../styles/global.css";
 
@@ -16,7 +23,6 @@ const Notifications = () => {
   const [filterType, setFilterType] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
 
   // Get notification statistics
@@ -34,10 +40,12 @@ const Notifications = () => {
     return matchesType && matchesStatus && matchesSearch;
   });
 
-  // Pagination
-  const totalPages = Math.ceil(filteredNotifications.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedNotifications = filteredNotifications.slice(startIndex, startIndex + itemsPerPage);
+  const {
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    pageItems: paginatedNotifications
+  } = usePaginatedList(filteredNotifications, itemsPerPage);
 
   // Handle mark as read
   const handleMarkAsRead = (notificationId) => {
@@ -65,56 +73,6 @@ const Notifications = () => {
       clearNotificationHistory();
       // No need for additional notification - action is self-evident in UI
     }
-  };
-
-  // Get notification type icon
-  const getNotificationIcon = (type) => {
-    switch (type) {
-      case 'lowStock': return '📦';
-      case 'expiryWarning': return '⏰';
-      case 'criticalStock': return '🚨';
-      case 'expired': return '💀';
-      case 'newOrder': return '🛒';
-      case 'systemUpdate': return '🔄';
-      case 'userAction': return '👤';
-      case 'billing': return '💰';
-      default: return '📢';
-    }
-  };
-
-  // Get notification type color
-  const getNotificationTypeClass = (type) => {
-    switch (type) {
-      case 'lowStock': return 'notification-warning';
-      case 'expiryWarning': return 'notification-warning';
-      case 'criticalStock': return 'notification-danger';
-      case 'expired': return 'notification-danger';
-      case 'newOrder': return 'notification-success';
-      case 'systemUpdate': return 'notification-info';
-      case 'userAction': return 'notification-info';
-      case 'billing': return 'notification-primary';
-      default: return 'notification-default';
-    }
-  };
-
-  // Format date
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffTime = Math.abs(now - date);
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
-    if (diffDays === 1) return 'Today';
-    if (diffDays === 2) return 'Yesterday';
-    if (diffDays <= 7) return `${diffDays - 1} days ago`;
-    
-    return date.toLocaleDateString('en-IN', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
   };
 
   return (
@@ -242,7 +200,7 @@ const Notifications = () => {
                       {!notification.isRead && <span className="unread-badge">New</span>}
                     </h4>
                     <span className="notification-time">
-                      {formatDate(notification.timestamp)}
+                      {formatRelativeDate(notification.timestamp)}
                     </span>
                   </div>
                   
@@ -307,32 +265,13 @@ const Notifications = () => {
         )}
 
         {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="pagination">
-            <button
-              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-              disabled={currentPage === 1}
-              className="pagination-btn"
-            >
-              ◀ Previous
-            </button>
-            
-            <div className="pagination-info">
-              <span>Page {currentPage} of {totalPages}</span>
-              <span className="results-count">
-                ({filteredNotifications.length} notification{filteredNotifications.length !== 1 ? 's' : ''})
-              </span>
-            </div>
-            
-            <button
-              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-              disabled={currentPage === totalPages}
-              className="pagination-btn"
-            >
-              Next ▶
-            </button>
-          </div>
-        )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          totalItems={filteredNotifications.length}
+          itemLabel="notification"
+        />
       </div>
 
       {/* Quick Actions */}
@@ -371,7 +310,7 @@ const Notifications = () => {
               </button>
               <button 
                 onClick={() => {
-                  const today = new Date().toISOString().split('T')[0];
+                  const today = todayInputValue();
                   setSearchTerm(today);
                   setCurrentPage(1);
                 }}

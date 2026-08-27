@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
+import { useForm } from "../../hooks/useForm";
 import RoleGuard from "../RoleGuard";
 import "../styles/global.css";
 
@@ -12,11 +13,10 @@ const Orders = () => {
     { id: 3, supplier: "Tech Supplies Co", product: "Mouse", quantity: 50, status: "Received", type: "Incoming" },
   ]);
 
-  const [form, setForm] = useState({ customer: "", supplier: "", product: "", quantity: "", status: "", type: "" });
+  const { values: form, setValues, handleChange, reset } = useForm({
+    customer: "", supplier: "", product: "", quantity: "", status: "", type: ""
+  });
   const [editingId, setEditingId] = useState(null);
-
-  const handleChange = (e) =>
-    setForm({ ...form, [e.target.name]: e.target.value });
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -38,11 +38,11 @@ const Orders = () => {
     } else {
       setOrders([...orders, { id: Date.now(), ...form }]);
     }
-    setForm({ customer: "", supplier: "", product: "", quantity: "", status: "", type: "" });
+    reset();
   };
 
   const handleEdit = (o) => {
-    setForm({
+    setValues({
       customer: o.customer || "",
       supplier: o.supplier || "",
       product: o.product,

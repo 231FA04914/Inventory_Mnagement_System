@@ -1,5 +1,12 @@
 import { useEffect, useRef } from "react";
 import { useNotification } from "../contexts/NotificationContext";
+import {
+  getDaysUntilExpiry,
+  getExpiryStatus,
+  getExpiryStatusClass,
+  getExpiryThresholds
+} from "../utils/inventoryStatus";
+import { dayLabel } from "../utils/format";
 
 export const useExpiryMonitor = (products, settings) => {
   const notificationContext = useNotification();
@@ -16,16 +23,12 @@ export const useExpiryMonitor = (products, settings) => {
       return;
     }
 
-    const warningDays = settings.expiryWarningDays || 7;
-    const criticalDays = settings.criticalExpiryDays || 3;
-    const today = new Date();
+    const { warningDays, criticalDays } = getExpiryThresholds(settings);
 
     products.forEach(async (product) => {
       if (!product.expiryDate) return;
 
-      const expiryDate = new Date(product.expiryDate);
-      const diffTime = expiryDate - today;
-      const daysUntilExpiry = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      const daysUntilExpiry = getDaysUntilExpiry(product.expiryDate);
 
       // Expired products
       if (daysUntilExpiry < 0 && !alertedProducts.current.has(`expired-${product.id}`)) {
@@ -52,7 +55,7 @@ export const useExpiryMonitor = (products, settings) => {
         addNotificationToHistory({
           type: 'expiryWarning',
           title: 'Critical Expiry Alert',
-          message: `${product.name} expires in ${daysUntilExpiry} day${daysUntilExpiry !== 1 ? 's' : ''}! Immediate attention required`,
+          message: `${product.name} expires in ${dayLabel(daysUntilExpiry)}! Immediate attention required`,
           channels: ["system"]
         });
         alertedProducts.current.add(`critical-expiry-${product.id}`);
@@ -103,51 +106,17 @@ export const useExpiryMonitor = (products, settings) => {
     // Clean up alerts for products that no longer exist
     const currentProductIds = new Set(products.map(p => p.id));
     alertedProducts.current.forEach(alertKey => {
-      const productId = parseInt(alertKey.split('-').pop());
-      if (!currentProductIds.has(productId)) {
+      const productId = alertKey.split('-').pop();
+      if (![...currentProductIds].some(id => String(id) === productId)) {
         alertedProducts.current.delete(alertKey);
       }
     });
 
-  }, [products, settings, addExpiryWarningAlert, addCriticalExpiryAlert, addExpiredAlert, sendExpiryNotification]);
+  }, [products, settings, addNotificationToHistory, sendExpiryNotification]);
 
   // Function to get expiry status for a product
-  const getExpiryStatus = (product) => {
-    if (!product.expiryDate) return { status: 'none', daysUntilExpiry: null };
-    
-    const today = new Date();
-    const expiryDate = new Date(product.expiryDate);
-    const diffTime = expiryDate - today;
-    const daysUntilExpiry = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
-    const warningDays = settings.expiryWarningDays || 7;
-    const criticalDays = settings.criticalExpiryDays || 3;
-    
-    if (daysUntilExpiry < 0) {
-      return { status: 'expired', daysUntilExpiry };
-    } else if (daysUntilExpiry <= criticalDays) {
-      return { status: 'critical', daysUntilExpiry };
-    } else if (daysUntilExpiry <= warningDays) {
-      return { status: 'warning', daysUntilExpiry };
-    } else {
-      return { status: 'normal', daysUntilExpiry };
-    }
-  };
-
-  // Function to get expiry status class for styling
-  const getExpiryStatusClass = (product) => {
-    const { status } = getExpiryStatus(product);
-    switch (status) {
-      case 'expired': return 'expiry-expired';
-      case 'critical': return 'expiry-critical';
-      case 'warning': return 'expiry-warning';
-      case 'normal': return 'expiry-normal';
-      default: return 'expiry-none';
-    }
-  };
-
   return {
-    getExpiryStatus,
-    getExpiryStatusClass
+    getExpiryStatus: product => getExpiryStatus(product, settings),
+    getExpiryStatusClass: product => getExpiryStatusClass(getExpiryStatus(product, settings).status)
   };
 };

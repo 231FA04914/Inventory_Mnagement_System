@@ -1,4 +1,13 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState } from "react";
+import {
+  filterCriticalExpiryProducts,
+  filterCriticalStockProducts,
+  filterExpiredProducts,
+  filterExpiringProducts,
+  filterLowStockProducts,
+  getDaysUntilExpiry
+} from "../utils/inventoryStatus";
+import { generateNumericId } from "../utils/id";
 
 const InventoryContext = createContext();
 
@@ -176,55 +185,16 @@ export const InventoryProvider = ({ children }) => {
   });
 
   // Calculate low stock metrics
-  const getLowStockProducts = () => {
-    const threshold = settings.lowStockThreshold;
-    return products.filter(product => parseInt(product.stock) <= threshold);
-  };
-
-  const getCriticalStockProducts = () => {
-    const threshold = settings.lowStockThreshold;
-    const criticalThreshold = Math.floor(threshold / 2);
-    return products.filter(product => parseInt(product.stock) <= criticalThreshold);
-  };
+  const getLowStockProducts = () => filterLowStockProducts(products, settings);
+  const getCriticalStockProducts = () => filterCriticalStockProducts(products, settings);
 
   const lowStockCount = getLowStockProducts().length;
   const criticalStockCount = getCriticalStockProducts().length;
 
   // Expiry date utility functions
-  const getDaysUntilExpiry = (expiryDate) => {
-    if (!expiryDate) return null;
-    const today = new Date();
-    const expiry = new Date(expiryDate);
-    const diffTime = expiry - today;
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays;
-  };//calculate days until expiry
-
-  const getExpiringProducts = () => {
-    const warningDays = settings.expiryWarningDays;
-    return products.filter(product => {
-      if (!product.expiryDate) return false;
-      const daysUntilExpiry = getDaysUntilExpiry(product.expiryDate);
-      return daysUntilExpiry !== null && daysUntilExpiry <= warningDays && daysUntilExpiry >= 0;
-    });
-  };//get products expiring within warning days
-
-  const getCriticalExpiryProducts = () => {
-    const criticalDays = settings.criticalExpiryDays;
-    return products.filter(product => {
-      if (!product.expiryDate) return false;
-      const daysUntilExpiry = getDaysUntilExpiry(product.expiryDate);
-      return daysUntilExpiry !== null && daysUntilExpiry <= criticalDays && daysUntilExpiry >= 0;
-    });
-  };//get products expiring within crtical days
-
-  const getExpiredProducts = () => {
-    return products.filter(product => {
-      if (!product.expiryDate) return false;
-      const daysUntilExpiry = getDaysUntilExpiry(product.expiryDate);
-      return daysUntilExpiry !== null && daysUntilExpiry < 0;
-    });
-  };//get already expired products
+  const getExpiringProducts = () => filterExpiringProducts(products, settings);
+  const getCriticalExpiryProducts = () => filterCriticalExpiryProducts(products, settings);
+  const getExpiredProducts = () => filterExpiredProducts(products, settings);
 
   const expiringProductsCount = getExpiringProducts().length;
   const criticalExpiryCount = getCriticalExpiryProducts().length;
@@ -234,7 +204,7 @@ export const InventoryProvider = ({ children }) => {
   const addProduct = (product) => {
     const newProduct = {
       ...product,
-      id: Date.now() + Math.random()
+      id: generateNumericId()
     };
     setProducts(prev => [...prev, newProduct]);
   };

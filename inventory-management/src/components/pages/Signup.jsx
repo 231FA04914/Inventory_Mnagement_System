@@ -1,22 +1,15 @@
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useForm } from "../../hooks/useForm";
 import "../styles/global.css";
 
 export default function Signup() {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
+  const { values: formData, handleChange } = useForm({
     name: '',
     email: '',
     password: '',
     confirmPassword: ''
   });
-
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
 
   const handleSignup = (e) => {
     e.preventDefault();

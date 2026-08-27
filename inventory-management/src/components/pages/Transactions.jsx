@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useForm } from "../../hooks/useForm";
+import { todayInputValue } from "../../utils/format";
 import "../styles/global.css";
 
 const Transactions = () => {
@@ -10,7 +12,7 @@ const Transactions = () => {
 
   const [transactions, setTransactions] = useState([]);
 
-  const [form, setForm] = useState({
+  const { values: form, handleChange, reset } = useForm({
     type: "Sale",
     productId: "",
     quantity: "",
@@ -20,10 +22,6 @@ const Transactions = () => {
 
   const [error, setError] = useState("");
   const [filterDate, setFilterDate] = useState("");
-
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -73,19 +71,13 @@ const Transactions = () => {
       unit: updatedProducts[productIndex].unit,
       customer: form.type === "Sale" ? form.customer || "-" : "-",
       supplier: form.type === "Purchase" ? form.supplier || "-" : "-",
-      date: new Date().toISOString().split("T")[0], // yyyy-mm-dd
+      date: todayInputValue(), // yyyy-mm-dd
     };
 
     setTransactions([newTransaction, ...transactions]);
 
     // Reset form
-    setForm({
-      type: "Sale",
-      productId: "",
-      quantity: "",
-      customer: "",
-      supplier: "",
-    });
+    reset();
   };
 
   // ✅ Filtered transactions by date

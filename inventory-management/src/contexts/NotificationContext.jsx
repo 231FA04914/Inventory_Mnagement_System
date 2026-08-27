@@ -1,5 +1,8 @@
 import { createContext, useContext, useState, useCallback } from "react";
 import notificationService from "../services/NotificationService.js";
+import { useLoadingState } from "../hooks/useLoadingState";
+import { generateId } from "../utils/id";
+import { todayInputValue } from "../utils/format";
 
 const NotificationContext = createContext();
 
@@ -12,7 +15,7 @@ export const useNotification = () => {
 };
 
 export const NotificationProvider = ({ children }) => {
-  const [isLoading, setIsLoading] = useState(false);
+  const { isLoading, run } = useLoadingState();
   
   // Notification history state
   const [notificationHistory, setNotificationHistory] = useState([
@@ -65,9 +68,7 @@ export const NotificationProvider = ({ children }) => {
   const [lastNotificationTime, setLastNotificationTime] = useState(null);
 
   // Send low stock notification
-  const sendLowStockNotification = useCallback(async (product, threshold, settings) => {
-    setIsLoading(true);
-    try {
+  const sendLowStockNotification = useCallback((product, threshold, settings) => run(async () => {
       const results = await notificationService.sendLowStockAlert(product, threshold, settings);
       
       // Update history
@@ -76,18 +77,13 @@ export const NotificationProvider = ({ children }) => {
       setLastNotificationTime(new Date());
       
       return results;
-    } catch (error) {
-      console.error('Failed to send notification:', error);
-      return [];
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    }, {
+      errorMessage: 'Failed to send notification:',
+      fallback: []
+    }), [run]);
 
   // Send expiry notification
-  const sendExpiryNotification = useCallback(async (product, daysUntilExpiry, settings) => {
-    setIsLoading(true);
-    try {
+  const sendExpiryNotification = useCallback((product, daysUntilExpiry, settings) => run(async () => {
       const results = await notificationService.sendExpiryAlert(product, daysUntilExpiry, settings);
       
       // Update history
@@ -96,18 +92,13 @@ export const NotificationProvider = ({ children }) => {
       setLastNotificationTime(new Date());
       
       return results;
-    } catch (error) {
-      console.error('Failed to send expiry notification:', error);
-      return [];
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    }, {
+      errorMessage: 'Failed to send expiry notification:',
+      fallback: []
+    }), [run]);
 
   // Test notifications
-  const testNotifications = useCallback(async (settings) => {
-    setIsLoading(true);
-    try {
+  const testNotifications = useCallback((settings) => run(async () => {
       const results = await notificationService.testNotifications(settings);
       
       // Update history
@@ -115,13 +106,10 @@ export const NotificationProvider = ({ children }) => {
       setNotificationHistory(history);
       
       return results;
-    } catch (error) {
-      console.error('Failed to test notifications:', error);
-      return [];
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    }, {
+      errorMessage: 'Failed to test notifications:',
+      fallback: []
+    }), [run]);
 
   // Get notification history
   const getNotificationHistory = useCallback((limit = 50) => {
@@ -144,7 +132,7 @@ export const NotificationProvider = ({ children }) => {
   // Add notification to history
   const addNotificationToHistory = useCallback((notification) => {
     const newNotification = {
-      id: `notif-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      id: generateId('notif'),
       timestamp: new Date().toISOString(),
       isRead: false,
       ...notification
@@ -185,7 +173,7 @@ export const NotificationProvider = ({ children }) => {
     const unread = notificationHistory.filter(n => !n.isRead).length;
     const read = total - unread;
     
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayInputValue();
     const todayNotifications = notificationHistory.filter(n => 
       n.timestamp.split('T')[0] === today
     ).length;

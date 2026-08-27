@@ -3,6 +3,7 @@ import { useBilling } from "../../contexts/BillingContext";
 import { useInventory } from "../../contexts/InventoryContext";
 import { useNotification } from "../../contexts/NotificationContext";
 import invoiceService from "../../services/InvoiceService";
+import { formatCurrency } from "../../utils/format";
 import "../styles/global.css";
 
 const Billing = () => {
@@ -131,7 +132,7 @@ const Billing = () => {
       addNotificationToHistory({
         type: 'billing',
         title: 'Invoice Created',
-        message: `Invoice ${invoice.invoiceNumber} created successfully! Total: ₹${invoice.totalAmount.toLocaleString('en-IN')}`,
+        message: `Invoice ${invoice.invoiceNumber} created successfully! Total: ${formatCurrency(invoice.totalAmount)}`,
         channels: ["system"]
       });
     } catch (error) {
@@ -321,7 +322,7 @@ const Billing = () => {
                           className="price-input"
                         />
                       </td>
-                      <td>₹{item.total.toLocaleString('en-IN')}</td>
+                      <td>{formatCurrency(item.total)}</td>
                       <td>
                         <button
                           onClick={() => handleRemoveProduct(item.id)}
@@ -382,21 +383,21 @@ const Billing = () => {
               <div className="totals-display">
                 <div className="total-row">
                   <span>Subtotal:</span>
-                  <span>₹{totals.subtotal.toLocaleString('en-IN')}</span>
+                  <span>{formatCurrency(totals.subtotal)}</span>
                 </div>
                 <div className="total-row">
                   <span>Tax ({currentInvoice.taxRate}%):</span>
-                  <span>₹{totals.taxAmount.toLocaleString('en-IN')}</span>
+                  <span>{formatCurrency(totals.taxAmount)}</span>
                 </div>
                 {currentInvoice.discount > 0 && (
                   <div className="total-row">
                     <span>Discount:</span>
-                    <span>-₹{currentInvoice.discount.toLocaleString('en-IN')}</span>
+                    <span>-{formatCurrency(currentInvoice.discount)}</span>
                   </div>
                 )}
                 <div className="total-row final-total">
                   <span>Total Amount:</span>
-                  <span>₹{totals.totalAmount.toLocaleString('en-IN')}</span>
+                  <span>{formatCurrency(totals.totalAmount)}</span>
                 </div>
               </div>
             </div>

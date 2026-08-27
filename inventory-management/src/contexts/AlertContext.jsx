@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback } from "react";
+import { generateNumericId } from "../utils/id";
 
 const AlertContext = createContext();
 
@@ -15,7 +16,7 @@ export const AlertProvider = ({ children }) => {
 
   // Add alert - now redirects to notifications instead of showing popup
   const addAlert = useCallback((alert) => {
-    const id = Date.now() + Math.random();
+    const id = generateNumericId();
     const newAlert = {
       id,
       ...alert,

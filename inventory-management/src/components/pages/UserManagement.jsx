@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../../contexts/AuthContext.jsx";
+import { useForm } from "../../hooks/useForm";
 import "../styles/global.css";
 
 const UserManagement = () => {
@@ -31,7 +32,7 @@ const UserManagement = () => {
     }
   ]);
 
-  const [form, setForm] = useState({
+  const { values: form, setValues, handleChange, reset } = useForm({
     name: "",
     email: "",
     role: "Staff",
@@ -51,10 +52,6 @@ const UserManagement = () => {
     );
   }
 
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  };
-
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!form.name || !form.email) return;
@@ -73,11 +70,11 @@ const UserManagement = () => {
         lastLogin: "Never"
       }]);
     }
-    setForm({ name: "", email: "", role: "Staff", status: "Active" });
+    reset();
   };
 
   const handleEdit = (user) => {
-    setForm({
+    setValues({
       name: user.name,
       email: user.email,
       role: user.role,
