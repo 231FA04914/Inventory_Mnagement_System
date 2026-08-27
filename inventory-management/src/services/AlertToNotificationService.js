@@ -12,7 +12,10 @@ class AlertToNotificationService {
   // Convert alert to notification
   convertAlertToNotification(alert) {
     if (!this.notificationContext?.addNotificationToHistory) {
-      console.log('Alert (redirected to console):', alert);
+      console.warn(
+        'Notification context is not set, alert could not be delivered to the notification centre:',
+        alert
+      );
       return;
     }
 

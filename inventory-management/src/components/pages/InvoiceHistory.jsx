@@ -77,10 +77,11 @@ const InvoiceHistory = () => {
         channels: ["system"]
       });
     } catch (error) {
+      console.error(`Failed to download invoice ${invoice.invoiceNumber}:`, error);
       addNotificationToHistory({
         type: 'billing',
         title: 'Download Failed',
-        message: 'Failed to generate PDF. Please try again.',
+        message: `Failed to download invoice ${invoice.invoiceNumber}: ${error.message || 'unexpected error'}. Please try again.`,
         channels: ["system"]
       });
     }

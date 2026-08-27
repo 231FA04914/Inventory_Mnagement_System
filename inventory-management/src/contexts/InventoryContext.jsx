@@ -5,25 +5,7 @@ const InventoryContext = createContext();
 export const useInventory = () => {
   const context = useContext(InventoryContext);
   if (!context) {
-    console.warn("useInventory must be used within an InventoryProvider");
-    return {
-      products: [],
-      settings: {},
-      getLowStockProducts: () => [],
-      getCriticalStockProducts: () => [],
-      getExpiringProducts: () => [],
-      getCriticalExpiryProducts: () => [],
-      getExpiredProducts: () => [],
-      getDaysUntilExpiry: () => 0,
-      addProduct: () => {},
-      updateProduct: () => {},
-      deleteProduct: () => {},
-      lowStockCount: 0,
-      criticalStockCount: 0,
-      expiringProductsCount: 0,
-      criticalExpiryCount: 0,
-      expiredProductsCount: 0
-    };
+    throw new Error("useInventory must be used within an InventoryProvider");
   }
   return context;
 };

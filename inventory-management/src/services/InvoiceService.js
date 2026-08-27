@@ -35,7 +35,10 @@ class InvoiceService {
       return blob;
     } catch (error) {
       console.error('❌ PDF generation failed:', error);
-      throw new Error('Failed to generate PDF invoice');
+      throw new Error(
+        `Failed to generate PDF for invoice ${invoice?.invoiceNumber || 'unknown'}: ${error.message}`,
+        { cause: error }
+      );
     }
   }
 
@@ -288,14 +291,21 @@ class InvoiceService {
 
   // Download invoice as HTML file
   downloadInvoice(invoice, blob) {
+    if (!blob) {
+      throw new Error(`No invoice document available for ${invoice?.invoiceNumber || 'unknown invoice'}`);
+    }
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = `Invoice_${invoice.invoiceNumber}.html`;
     document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
   }
 
   // Calculate invoice totals

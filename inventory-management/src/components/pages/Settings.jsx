@@ -116,10 +116,11 @@ const Settings = () => {
         });
       }
     } catch (error) {
+      console.error('Failed to send test notifications:', error);
       addNotificationToHistory({
         type: 'systemUpdate',
         title: 'Test Failed',
-        message: 'Failed to send test notifications. Please check your settings.',
+        message: `Failed to send test notifications: ${error.message || 'unexpected error'}. Please check your settings.`,
         channels: ["system"]
       });
     } finally {
@@ -137,10 +138,21 @@ const Settings = () => {
           console.log("Imported data:", importedData);
           alert("Data imported successfully! (Demo - check console)");
         } catch (error) {
-          alert("Error importing data. Please check file format.");
+          console.error(`Failed to parse imported file ${file.name}:`, error);
+          alert(`Error importing data: ${error.message}. Please check the file format.`);
         }
       };
-      reader.readAsText(file);
+      reader.onerror = () => {
+        console.error(`Failed to read imported file ${file.name}:`, reader.error);
+        alert(`Could not read ${file.name}: ${reader.error?.message || 'unknown error'}`);
+      };
+
+      try {
+        reader.readAsText(file);
+      } catch (error) {
+        console.error(`Failed to read imported file ${file.name}:`, error);
+        alert(`Could not read ${file.name}: ${error.message}`);
+      }
     }
   };
 

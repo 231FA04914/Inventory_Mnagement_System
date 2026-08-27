@@ -26,15 +26,20 @@ export default function Login() {
     setError("");
     setLoading(true);
 
-    const result = await login(formData.email, formData.password, formData.role);
-    
-    if (result.success) {
-      navigate("/dashboard");
-    } else {
-      setError(result.message);
+    try {
+      const result = await login(formData.email, formData.password, formData.role);
+
+      if (result.success) {
+        navigate("/dashboard");
+      } else {
+        setError(result.message);
+      }
+    } catch (err) {
+      console.error('Login request failed:', err);
+      setError(`Login failed: ${err.message || 'unexpected error'}`);
+    } finally {
+      setLoading(false);
     }
-    
-    setLoading(false);
   };
 
   return (

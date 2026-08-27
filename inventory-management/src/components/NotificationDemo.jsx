@@ -33,10 +33,11 @@ const NotificationDemo = () => {
         });
       }
     } catch (error) {
+      console.error('Failed to send demo notification:', error);
       addNotificationToHistory({
         type: 'systemUpdate',
         title: 'Demo Failed',
-        message: 'Failed to send demo notification.',
+        message: `Failed to send demo notification: ${error.message || 'unexpected error'}`,
         channels: ["system"]
       });
     } finally {
@@ -56,10 +57,11 @@ const NotificationDemo = () => {
         channels: ["system"]
       });
     } catch (error) {
+      console.error('Failed to send test notifications:', error);
       addNotificationToHistory({
         type: 'systemUpdate',
         title: 'Test Failed',
-        message: 'Failed to send test notifications.',
+        message: `Failed to send test notifications: ${error.message || 'unexpected error'}`,
         channels: ["system"]
       });
     } finally {
